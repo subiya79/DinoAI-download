@@ -7,10 +7,10 @@ const flat = (t) => new Date(t + 9 * 3600000).toISOString().slice(0, 10).replace
 const oops = (code, message) => Object.assign(new Error(message), { code });
 
 // 그곳은 연결이 자주 끊겨서 쉬었다가 다시 물어요. 열쇠가 틀린 것은 다시 묻지 않아요. 오류 글에 열쇠가 든 주소가 섞이지 않게 해요
-export async function call(path, query, { key, go = fetch, pause = 4000, tries = 6 }) {
+export async function call(path, query, { key, go = fetch, pause = 2500, tries = 6 }) {
   const url = `${BASE}${path}?serviceKey=${/%/.test(key) ? key : encodeURIComponent(key)}&resultType=json&${new URLSearchParams(query)}`; let why = '';
   for (let i = 0; i < tries; i++) {
-    if (i) await new Promise((ok) => setTimeout(ok, pause * i)); let r, t; try { r = await go(url, { signal: AbortSignal.timeout(60000) }); t = await r.text(); } catch { why = '연결이 끊겼어요'; continue; }
+    if (i) await new Promise((ok) => setTimeout(ok, pause * i)); let r, t; try { r = await go(url, { signal: AbortSignal.timeout(90000) }); t = await r.text(); } catch { why = '연결이 끊겼어요'; continue; }
     if (/SERVICE_KEY|DEADLINE_HAS_EXPIRED|SERVICE_ACCESS_DENIED/.test(t)) throw oops('key', `열쇠를 받아 주지 않았어요: ${t.match(/[A-Z_]{12,}/)?.[0]}`); if (/LIMITED_NUMBER/.test(t)) throw oops('limit', '오늘 물을 수 있는 횟수를 다 썼어요');
     try { const j = JSON.parse(t), x = j.response || j, code = x.header?.resultCode; if (!/^0+$/.test(code ?? '')) { why = `답 ${code}`; continue; } const it = x.body?.items?.item ?? []; return { total: num(x.body?.totalCount) || 0, list: Array.isArray(it) ? it : [it] }; } catch { why = `알 수 없는 답 (번호 ${r.status})`; }
   } throw oops('net', why);
@@ -33,6 +33,7 @@ export function build(old, stocks, index) {
 export async function run({ key, dir, now = Date.now(), least = 2000, log = console.log, ...o }) {
   if (!key) { const alive = await call(INDEX, { numOfRows: 1, pageNo: 1 }, { key: 'none', tries: 4, ...o }).then(() => true, (e) => e.code === 'key'); log(`::notice::비밀 칸 STOCK_KEY가 아직 비어 있어서 만들지 않았어요. 공공데이터포털에는 ${alive ? '닿아요' : '닿지 못했어요'}.`); return 'nokey'; }
   let old = null; const file = join(dir, 'stocks.json'); try { if (existsSync(file)) { const j = JSON.parse(readFileSync(file, 'utf8')); if (j.v === 1 && j.list.length) old = j; } } catch { /* 깨졌으면 처음부터 */ }
+  if (old && old.day >= before(now)) { log(`${old.day} 자료가 이미 있어요.`); return 'have'; }
   try {
     const begin = old ? flat(Date.parse(old.day + 'T00:00+09:00') + DAY) : flat(now - 45 * DAY), q = { beginBasDt: begin }, index = [...(await all(INDEX, { ...q, idxNm: '코스피' }, { key, ...o })), ...(await all(INDEX, { ...q, idxNm: '코스닥' }, { key, ...o }))];
     if (!index.length) { log(`새로 나온 날이 없어요. 지금 자료: ${old?.day || '없음'}`); return stale(old, now); }
@@ -41,6 +42,8 @@ export async function run({ key, dir, now = Date.now(), least = 2000, log = cons
     mkdirSync(dir, { recursive: true }); writeFileSync(file, JSON.stringify(d)); const { list, ...small } = d; writeFileSync(join(dir, 'market.json'), JSON.stringify(small)); log(`${d.day} 마감, 종목 ${list.length}개를 만들었어요.`); return 'made';
   } catch (e) { if (!e.code || e.code === 'key' || stale(old, now) === 'stale') throw e; log(`::warning::${e.message}. 다음 차례에 다시 해요.`); return 'later'; } // 며칠 밀렸을 때만 실패로 알려요
 }
+// 오늘 나올 수 있는 가장 새 날: 바로 앞의 평일. 이미 있으면 묻지도 않아요 (공휴일이면 물어보고 끝나요)
+const before = (now) => { let t = now + 9 * 3600000 - DAY; while ([0, 6].includes(new Date(t).getUTCDay())) t -= DAY; return new Date(t).toISOString().slice(0, 10); };
 const stale = (old, now) => (old && now - Date.parse(old.day + 'T00:00+09:00') > 12 * DAY ? 'stale' : 'have'); // 설과 추석 연휴는 넘겨요
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

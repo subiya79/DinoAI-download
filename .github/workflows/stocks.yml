@@ -3,10 +3,8 @@
 # 필요한 비밀 칸: STOCK_KEY (공공데이터포털 인증키). 비어 있으면 아무것도 만들지 않고 쉬어요.
 name: 증시 자료 만들기
 on:
-  schedule: # 한국 시각 오후 1시 37분, 3시 37분, 6시 37분. 새 날이 이미 있으면 바로 끝나요
-    - cron: '37 4 * * *'
-    - cron: '37 6 * * *'
-    - cron: '37 9 * * *'
+  schedule: # 한국 시각 월~금요일 오후 1시 37분부터 6시 37분까지 한 시간마다. 새 날이 이미 있으면 바로 끝나요
+    - cron: '37 4-9 * * 1-5'
   workflow_dispatch:
   push:
     branches: [main]
@@ -17,7 +15,11 @@ concurrency:
   group: stocks
 jobs:
   stocks:
-    name: 받아서 올리기
+    name: 받아서 올리기 ${{ matrix.turn }}
+    strategy: # 어떤 컴퓨터에서는 공공데이터포털에 아예 닿지 않아서, 다른 컴퓨터로 세 번까지 차례로 해요. 앞에서 됐으면 뒤에서는 바로 끝나요
+      fail-fast: false
+      max-parallel: 1
+      matrix: { turn: [1, 2, 3] }
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
