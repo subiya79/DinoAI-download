@@ -34,18 +34,34 @@
     <h1>초대 주소가 온전하지 않아요</h1>
     <p>친구가 보낸 주소를 처음부터 끝까지 다시 눌러 주세요.</p>
   </div>
-  <section>
+  <section id="play" hidden>
+    <h2>디노가 아직 없다면</h2>
+    <p>구글 플레이에서 설치하고 디노를 열면, 이 초대가 이어져요.</p>
+    <a class="btn plain" id="store">구글 플레이에서 받기</a>
+    <small id="after">설치했는데 초대가 안 보이면, 받은 초대 주소를 한 번 더 눌러 주세요.</small>
+  </section>
+  <section id="iphone" hidden>
+    <h2>아이폰에서는 아직 쓸 수 없어요</h2>
+    <p>윈도우 PC에서 이 초대 주소를 열어 주세요.</p>
+  </section>
+  <section id="pc">
     <h2>디노가 아직 없다면</h2>
     <ol><li>윈도우 PC에서 아래 단추로 디노를 받아 설치해요.</li><li>친구 칸에서 구글로 로그인해요.</li><li>이 초대 주소를 친구 칸에 붙여넣어요.</li></ol>
     <a class="btn plain" href="https://github.com/subiya79/DinoAI-download/releases/latest">윈도우용 디노 받기</a>
   </section>
 </main>
 <script>
+  // 휴대폰 디노가 구글 플레이에 있는지. 스토어에서 내려가면 false 로 바꿔서 다시 올려요
+  const PLAY = true;
   // 초대 글자는 주소의 # 뒤에만 있어서 이 사이트에도 전해지지 않아요
   const t = (location.hash.match(/^#([A-HJKMNP-Z2-9]{20})$/) || [])[1], $ = (id) => document.getElementById(id);
+  const phone = /Android/i.test(navigator.userAgent), apple = /iPhone|iPad|iPod/i.test(navigator.userAgent), play = PLAY && phone;
+  // referrer: 설치한 뒤 디노가 처음 켜질 때 구글 플레이가 그대로 알려 주는 글자. 그래서 초대가 이어져요
+  const store = `https://play.google.com/store/apps/details?id=kr.ceolink.dinoai${t ? `&referrer=${encodeURIComponent(`invite=${t}`)}` : ''}`;
+  $('play').hidden = !play; $('pc').hidden = play || apple; $('iphone').hidden = !apple; $('store').href = store; $('open').hidden = apple;
   $(t ? 'ok' : 'bad').hidden = false;
   if (t) {
-    $('open').href = /Android/i.test(navigator.userAgent) ? `intent://invite/${t}#Intent;scheme=dinoai;package=kr.ceolink.dinoai;S.browser_fallback_url=${encodeURIComponent(location.href)};end` : `dinoai://invite/${t}`;
+    $('open').href = phone ? `intent://invite/${t}#Intent;scheme=dinoai;package=kr.ceolink.dinoai;S.browser_fallback_url=${encodeURIComponent(play ? store : location.href)};end` : `dinoai://invite/${t}`;
     $('copy').onclick = async () => {
       try { await navigator.clipboard.writeText(location.href); $('copy').textContent = '복사했어요'; } catch { $('hint').textContent = `이 주소를 길게 눌러 복사해 주세요: ${location.href}`; }
     };
