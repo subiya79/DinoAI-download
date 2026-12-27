@@ -1,0 +1,39 @@
+# 국내 증시 마감 값: 하루 한 번 받아 data 가지의 stocks.json 과 market.json 으로 올려요. 휴대폰의 디노가 이 파일을 읽어요.
+# 자료: 금융위원회, 공공데이터포털(data.go.kr) 15094807 지수시세정보, 15094808 주식시세정보. 공공누리 제1유형(출처표시)
+# 필요한 비밀 칸: STOCK_KEY (공공데이터포털 인증키). 비어 있으면 아무것도 만들지 않고 쉬어요.
+name: 증시 자료 만들기
+on:
+  schedule: # 한국 시각 오후 1시 37분, 3시 37분, 6시 37분. 새 날이 이미 있으면 바로 끝나요
+    - cron: '37 4 * * *'
+    - cron: '37 6 * * *'
+    - cron: '37 9 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tools/stocks/**, .github/workflows/stocks.yml]
+permissions:
+  contents: write
+concurrency:
+  group: stocks
+jobs:
+  stocks:
+    name: 받아서 올리기
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 앞서 만든 자료 가져오기
+        run: mkdir -p out && for f in stocks.json market.json; do git fetch -q --depth 1 origin data 2>/dev/null && git show FETCH_HEAD:$f > out/$f 2>/dev/null || rm -f out/$f; done
+      - name: 새로 나온 날 받기
+        run: node tools/stocks/make.mjs out
+        env:
+          STOCK_KEY: '${{ secrets.STOCK_KEY }}'
+      - name: 바뀌었으면 올리기
+        run: | # 날마다 쌓이지 않게 data 가지에는 마지막 것 하나만 남겨요
+          [ -f out/stocks.json ] || exit 0
+          git fetch -q --depth 1 origin data 2>/dev/null && git show FETCH_HEAD:stocks.json 2>/dev/null | cmp -s - out/stocks.json && exit 0
+          cd out && git init -q -b data && git add stocks.json market.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "증시 자료 $(date -u +%F)"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+        env:
+          TOKEN: '${{ github.token }}'
