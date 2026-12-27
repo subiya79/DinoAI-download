@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>디노 PC 연결</title>
+<style>
+  :root { --ink: #17324a; --sub: #4a6176; --green: #20262e; --bg: #e3f2fd; --line: #cfe0ee; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--ink); font: 16px/1.6 Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; word-break: keep-all; }
+  main { width: 100%; max-width: 420px; padding: 28px 24px; border-radius: 24px; background: #fff; }
+  h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.35; } p { margin: 0 0 16px; color: var(--sub); }
+  .btn { display: block; width: 100%; min-height: 52px; margin: 0 0 10px; padding: 13px 16px; border: 0; border-radius: 16px; background: var(--green); color: #fff; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+  .btn.plain { background: var(--bg); color: var(--ink); } .btn:focus-visible { outline: 3px solid #6fa8dc; outline-offset: 2px; }
+  section { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); } h2 { margin: 0 0 6px; font-size: 16px; } ol { margin: 0 0 14px; padding-left: 20px; color: var(--sub); } small { color: var(--sub); }
+  [hidden] { display: none !important; }
+</style>
+
+</head>
+<body>
+<main>
+  <div id="ok" hidden>
+    <h1>디노를 PC와 연결할까요?</h1>
+    <p>아래 단추를 누르면 휴대폰 디노가 열려요. 거기서 PC 이름을 확인하고 "연결하기"를 눌러야 연결돼요.</p>
+    <a class="btn" id="open">디노로 열기</a>
+    <small>QR은 5분 동안만 쓸 수 있어요. 시간이 지났으면 PC에서 새로 띄워 주세요.</small>
+  </div>
+  <div id="bad" hidden>
+    <h1>QR이 온전하지 않아요</h1>
+    <p>PC 디노의 설정에서 "휴대폰 연결"을 눌러 QR을 새로 띄우고, 다시 찍어 주세요.</p>
+  </div>
+  <section id="none" hidden>
+    <h2>눌러도 디노가 열리지 않나요?</h2>
+    <ol><li>휴대폰에 디노가 없으면 먼저 설치해 주세요.</li><li>이미 있으면 새 버전으로 바꿔 주세요. 0.9.5부터 PC와 이렇게 연결해요.</li><li>디노의 설정에서 "PC 연결"을 누르고 "QR 찍기"로 찍어도 돼요.</li></ol>
+  </section>
+  <section id="other" hidden>
+    <h2>갤럭시 같은 안드로이드 휴대폰으로 찍어 주세요</h2>
+    <p>휴대폰 디노는 지금 안드로이드에서만 쓸 수 있어요.</p>
+  </section>
+</main>
+<script>
+  // 연결 글은 주소의 # 뒤에만 있어서 이 사이트에도 전해지지 않아요. 여기서는 읽지 않고 디노에 그대로 넘겨요
+  const t = (location.hash.match(/^#(DINO1:[\w:%.!~*'()-]{150,1400})$/) || [])[1], $ = (id) => document.getElementById(id), phone = /Android/i.test(navigator.userAgent);
+  $(t ? 'ok' : 'bad').hidden = false; $('open').hidden = !phone; $('none').hidden = !phone || !t; $('other').hidden = phone;
+  // 앱이 없으면 이 페이지로 돌아와요
+  if (t) $('open').href = `intent://link/${btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}#Intent;scheme=dinoai;package=kr.ceolink.dinoai;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
+  addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>
